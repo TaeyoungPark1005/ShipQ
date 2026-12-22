@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>ShipQ</title>
+  <link rel="stylesheet" href="/assets/popover.css">
+  <script type="module" src="/assets/popover.js"></script>
+</head>
+<body>
+  <header class="ph">
+    <div class="ph-t">
+      <div class="sum" id="sum">불러오는 중</div>
+      <div class="synced"><span class="dot" id="sync-dot" aria-hidden="true"></span><span id="synced"></span></div>
+    </div>
+    <button type="button" class="ib" id="refresh" aria-label="전체 동기화" title="전체 동기화"></button>
+  </header>
+  <main class="lst" id="list" aria-label="앱"></main>
+  <footer class="pf">
+    <button type="button" class="pbtn" id="open"><span class="pbtn-ic" id="open-ic"></span>전체 창 열기</button>
+    <button type="button" class="pbtn kill" id="pause" role="switch" aria-checked="false"><span class="pbtn-ic" id="pause-ic"></span>전체 일시정지<span class="sw" aria-hidden="true"></span></button>
+  </footer>
+</body>
+</html>

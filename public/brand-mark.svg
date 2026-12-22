@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824" width="64" height="64">
+  <defs>
+    <linearGradient id="shipq-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C1C20"/><stop offset="1" stop-color="#0F0F12"/></linearGradient>
+    <linearGradient id="shipq-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.06"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#shipq-bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#shipq-light)"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="2"/>
+  <linearGradient id="shipq-card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAFAFA"/><stop offset="1" stop-color="#E4E4E7"/></linearGradient>
+  <rect x="368" y="262" width="288" height="72" rx="36" fill="#44444C"/>
+  <rect x="292" y="350" width="440" height="88" rx="44" fill="#62626C"/>
+  <rect x="222" y="456" width="580" height="306" rx="76" fill="url(#shipq-card)"/>
+  <rect x="223" y="457" width="578" height="304" rx="75" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="290" y="650" width="220" height="34" rx="17" fill="#A1A1AA" fill-opacity="0.55"/>
+  <circle cx="714" cy="544" r="34" fill="#10B981"/>
+</svg>

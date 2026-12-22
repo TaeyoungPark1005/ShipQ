@@ -1,0 +1,60 @@
+{
+  "name": "shipq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "bin": {
+    "shipq": "dist/cli.js",
+    "shipq-mcp": "dist/mcp/index.js"
+  },
+  "scripts": {
+    "dev": "tsx src/cli.ts serve",
+    "build": "tsc -p tsconfig.json && chmod +x dist/cli.js dist/mcp/index.js",
+    "test": "mkdir -p .data/tmp && TMPDIR=\"$PWD/.data/tmp\" node --import ./tests/isolate.mjs --import tsx --test --experimental-test-coverage --test-coverage-include=\"**/slot-policy.ts\" --test-coverage-include=\"**/blockers.ts\" --test-coverage-include=\"**/review-stats.ts\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/*.test.ts",
+    "start": "node dist/cli.js serve",
+    "electron:dev": "npm run electron:build && electron .",
+    "electron:build": "tsc -p tsconfig.electron.json && node electron/assets.mjs",
+    "electron:pack": "npm run electron:build && electron-builder --mac dir --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9"
+  },
+  "main": "dist-electron/electron/main.js",
+  "description": "ShipQ local store review dashboard",
+  "build": {
+    "appId": "com.jocoding.shipq",
+    "productName": "ShipQ",
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "identity": null,
+      "icon": "build/icon.icns"
+    },
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist-electron/**/*",
+      "!dist-electron/src/cli.js",
+      "!dist-electron/electron/preload.js"
+    ]
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TaeyoungPark1005/ShipQ.git"
+  }
+}

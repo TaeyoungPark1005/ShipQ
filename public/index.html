@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="조회 전용 스토어 심사 관제판">
+  <title>ShipQ</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="side" aria-label="앱 목록">
+      <header class="side-h">
+        <div class="brand">
+          <img class="brand-mark" src="/assets/brand-mark.svg" alt="" width="22" height="22" draggable="false">
+          <h1 class="brand-name">ShipQ</h1>
+        </div>
+      </header>
+      <div class="side-tools">
+        <label class="search">
+          <span data-icon="search"></span>
+          <input type="search" id="app-search" placeholder="앱 검색" autocomplete="off" spellcheck="false" aria-label="앱 검색">
+          <kbd>/</kbd>
+        </label>
+        <div class="sort-seg" id="sort-seg" role="group" aria-label="목록 정렬"></div>
+      </div>
+      <div class="chips" id="scope-nav" role="group" aria-label="플랫폼 필터"></div>
+      <nav class="list" id="app-nav" aria-label="앱"></nav>
+      <div class="foot">
+        <button type="button" class="nav-guide" id="btn-settings" aria-pressed="false">
+          <span class="nav-guide-ic" data-icon="settings"></span>
+          <span class="nav-guide-label">설정</span>
+          <span class="nav-guide-chev" data-icon="chev"></span>
+        </button>
+        <button type="button" class="nav-guide" id="btn-guide" aria-pressed="false">
+          <span class="nav-guide-ic" data-icon="guide"></span>
+          <span class="nav-guide-label">시작 가이드</span>
+          <span class="nav-guide-dot" id="guide-dot" aria-hidden="true" hidden></span>
+          <span class="nav-guide-chev" data-icon="chev"></span>
+        </button>
+        <button type="button" class="kill" id="btn-kill" role="switch" aria-checked="false" aria-label="전체 일시정지">
+          <span data-icon="power"></span>
+          <span class="kill-label">전체 일시정지</span>
+          <span class="sw" aria-hidden="true"></span>
+        </button>
+      </div>
+    </aside>
+
+    <section class="main">
+      <header class="dh">
+        <div class="dh-id" id="dh-id"></div>
+        <span class="sp"></span>
+        <span class="sync-state" id="sync-state">
+          <span class="dot" id="worker-dot" aria-hidden="true"></span>
+          <span id="worker-status"></span>
+        </span>
+        <button type="button" class="ib" id="btn-console" data-icon="external" aria-label="스토어 콘솔 열기" title="스토어 콘솔 열기" hidden></button>
+        <button type="button" class="ib" id="btn-sync-app" data-icon="refresh" aria-label="이 앱 동기화" title="이 앱 동기화"></button>
+        <button type="button" class="ib" id="btn-sync" data-icon="refreshAll" aria-label="전체 동기화" title="전체 동기화"></button>
+      </header>
+
+      <div class="banner banner-danger" id="pause-banner" role="status" hidden>
+        <span class="banner-icon" data-icon="power"></span>
+        <span class="banner-text"><strong>전체 일시정지 중</strong></span>
+        <button type="button" class="btn" id="btn-resume" data-icon="play">재개</button>
+      </div>
+      <div class="banner banner-warn" id="conn-banner" role="alert" hidden>
+        <span class="banner-icon" data-icon="plug"></span>
+        <span class="banner-text"><strong>연결 끊김</strong><span id="conn-text">로컬 서버에 연결하지 못했어요</span></span>
+        <button type="button" class="ib" id="btn-retry" data-icon="refresh" aria-label="다시 시도" title="다시 시도"></button>
+      </div>
+
+      <div class="banner banner-warn" id="stale-banner" role="status" hidden>
+        <span class="banner-icon" data-icon="clock"></span>
+        <strong class="banner-text">스토어 상태를 30분째 확인하지 못했어요</strong>
+      </div>
+      <div class="banner banner-warn" id="lock-banner" role="alert" hidden>
+        <span class="banner-icon" data-icon="alert"></span>
+        <strong class="banner-text" id="lock-message"></strong>
+      </div>
+
+      <main class="body" id="body" aria-busy="true"></main>
+    </section>
+  </div>
+
+  <canvas class="confetti-layer" id="confetti-layer" aria-hidden="true"></canvas>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
