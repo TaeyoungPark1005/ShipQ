@@ -4,6 +4,14 @@
 
 ShipQ is a local review-queue manager for iOS, macOS, and Android apps. It watches the review slot of each registered app, queues already-uploaded builds, and can submit the next approved build when a slot becomes free. ShipQ does **not** upload binaries, create store accounts or app records, sign in to store consoles, or install a background daemon. It is an independent tool and is not affiliated with, endorsed by, or partnered with Apple or Google.
 
+<img src=".github/assets/dashboard-en.png" alt="ShipQ dashboard: review status, submission queue, and review history for each app" width="1240">
+
+The menu-bar popover shows every app's store review state at a glance:
+
+<img src=".github/assets/popover-en.png" alt="ShipQ menu-bar popover listing each app's review state with summary counts" width="420">
+
+*Shown with demo data.*
+
 The dashboard, CLI, and MCP interface support Korean and English. Set `SHIPQ_LANG` to `ko` or `en`, or choose the language in the app settings.
 
 ## Requirements

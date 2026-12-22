@@ -137,6 +137,7 @@ const ko = {
   'outcome.pending': '승인 · 출시 대기',
 
   'state.waiting': '심사 대기 중',
+  'state.waiting.short': '심사 대기 중',
   'state.review': '심사 중',
   'state.pending': '출시 대기',
   'state.preparing': '제출 준비 중',
@@ -604,6 +605,7 @@ const en = {
   'outcome.pending': 'Approved · pending release',
 
   'state.waiting': 'Waiting for Review',
+  'state.waiting.short': 'Waiting',
   'state.review': 'In Review',
   'state.pending': 'Pending release',
   'state.preparing': 'Preparing submission',
@@ -677,7 +679,7 @@ const en = {
   'celebrate.passed': '{slug} passed review',
   'celebrate.defaultSlug': 'App',
 
-  'release.AFTER_APPROVAL': 'Release automatically after approval',
+  'release.AFTER_APPROVAL': 'After approval',
   'release.MANUAL': 'Manual release',
   'releaseShort.AFTER_APPROVAL': 'Auto',
   'releaseShort.MANUAL': 'Manual',

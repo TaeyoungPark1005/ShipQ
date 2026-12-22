@@ -353,9 +353,12 @@ function setFilter(value) {
 const REVIEW_KINDS = new Set(['slot_changed', 'app_rejected_paused', 'submission_reconciled', 'submit_started', 'submit_confirmed', 'submit_uncertain']);
 
 function statusPill(app) {
-  return h('span', { class: `pill c-${displayState(app).tone}` },
+  const state = displayState(app);
+  // 사이드바는 좁으므로 긴 대기 배지만 짧게 쓴다. 전체 표현은 title/aria-label에 남긴다
+  const short = ['WAITING_FOR_REVIEW', 'WAITING_FOR_EXPORT_COMPLIANCE'].includes(app?.storeState);
+  return h('span', { class: `pill c-${state.tone}`, ...(short ? { title: state.label, 'aria-label': state.label } : {}) },
     h('span', { class: `dot${app.slot === 'OCCUPIED' ? ' live' : ''}`, 'aria-hidden': 'true' }),
-    displayState(app).label);
+    short ? t('state.waiting.short') : state.label);
 }
 
 // 심사 경과: 평소엔 흐린 글자, 정체면 주황 지연 칩(앱 이름 자리를 지키려 경고 아이콘 + 날짜만 쓴다)
@@ -750,7 +753,7 @@ function detailView(app) {
   const warning = latestWarning(app.id);
   const next = nextSubmission(app, appVersion(app.next?.version).short);
   const queueSec = h('section', { class: 'sec' },
-    h('div', { class: 'sec-h' }, h('h2', {}, icon('list', 14), t('metric.queue')), h('span', { class: 'cnt', text: String(items.length) }),
+    h('div', { class: 'sec-h' }, h('h2', {}, icon('list', 14), t('metric.queue')), h('span', { class: 'cnt', text: String(items.filter(item => item.status === 'queued').length) }),
       app.next ? h('span', { class: 'next-submission', ...next }) : null),
     items.length ? queueRows(items, app) : h('div', { class: 'none', text: t('queue.none') }));
   return [
