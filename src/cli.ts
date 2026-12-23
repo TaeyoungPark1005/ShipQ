@@ -26,7 +26,12 @@ function storedLanguage(): string | undefined {
     return undefined;
   }
 }
-configureLanguage(storedLanguage() ?? 'system', resolveSystemLocale(storedLanguage() ?? 'system'));
+configureLanguage('system', resolveSystemLocale('system'));
+
+function configureStoredLanguage(): void {
+  const language = storedLanguage() ?? 'system';
+  configureLanguage(language, resolveSystemLocale(language));
+}
 
 function print(result: unknown): void {
   process.stdout.write(JSON.stringify(result ?? null, null, 2) + '\n');
@@ -125,6 +130,7 @@ async function main(args: string[]): Promise<void> {
   if (command === 'apps' && action === 'discover') {
     const { values, positionals } = parseArgs({ args: rest, options: { root: stringFlag }, allowPositionals: true });
     if (positionals.length) throw new Error(t('cli.discoverRootOnly'));
+    configureStoredLanguage();
     const { Repository } = await import('./db/repository.js');
     const repo = new Repository();
     try {
@@ -136,6 +142,7 @@ async function main(args: string[]): Promise<void> {
   }
   if (command === 'serve') {
     exactly(args.slice(1), 0);
+    configureStoredLanguage();
     const { createReviewServer, listenHost, listenPort } = await import('./server/index.js');
     const { Repository } = await import('./db/repository.js');
     const repo = new Repository();
@@ -264,6 +271,7 @@ async function main(args: string[]): Promise<void> {
   } else {
     throw new Error(t('cli.unknownCommand'));
   }
+  configureStoredLanguage();
   const { Repository } = await import('./db/repository.js');
   const repo = new Repository();
   try {

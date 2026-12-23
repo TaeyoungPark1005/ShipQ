@@ -7,6 +7,7 @@ import { runConfetti } from './celebration.js';
 import { appVersion, describeEvent, groupByDay, localClock, reviewEvents, stripUuid, timelineEvents } from './timeline.js';
 import { rejectionGuide, showResumeGuide, reviewRow, reviewSummary, typicalReview, pendingReleaseLabel, preflightMark, verificationLabel, quietNow, lastCheck, lockNotice, nextSubmission, syncMessage, syncWarning, syncErrorCode, PLATFORM, SLOT_ICON, SORT_MODES, displayState, appTile, consoleLabel, glyph, groupApps, h, icon, openConsole, orderApps, reviewElapsed } from './ui.js';
 import { t, setLanguage, getLanguage, pickLanguage, dateLocale } from './i18n.js';
+import { mcpJson, mcpToml, mcpShellCommand as shellCommandFor } from './mcp-config.js';
 
 const $ = selector => document.querySelector(selector);
 
@@ -48,22 +49,33 @@ function warningText(code) {
   return WARNING_CODES.includes(code) ? t(`warning.${code}`) : '';
 }
 // 시작 가이드: 스토어 API 키 상태(/api/setup)와 에이전트에 붙여넣는 문구·설정. 등록·대기열은 에이전트가 맡는다
-// 설정 값은 /api/setup의 절대 mcp.scriptPath를 쓰고, 프롬프트 표시는 mcp.displayPath를 쓴다. 받기 전에는 자리표시 경로를 보여 준다
+// 설정 값은 /api/setup의 mcp.command·args·env를 쓰고, 프롬프트 표시는 displayCommand·displayPath를 쓴다. 받기 전에는 자리표시 경로를 보여 준다
 const MCP_ENTRY_PLACEHOLDER = '<shipq>/dist/mcp/index.js';
-const setupPrompt = entry => t('prompt.setup', { entry: shellPath(entry) });
-function shellPath(path) {
-  if (!/[\s'"\\$`]/.test(path)) return path;
-  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
-  return path.startsWith('~/') ? '~/' + quote(path.slice(2)) : quote(path);
+const setupPrompt = command => t('prompt.setup', { command });
+function mcpRuntime() {
+  const mcp = state.setup?.mcp ?? {};
+  return {
+    command: typeof mcp.command === 'string' && mcp.command ? mcp.command : 'node',
+    args: Array.isArray(mcp.args) && mcp.args.length ? mcp.args.map(String) : [mcpEntry()],
+    env: mcp.env && typeof mcp.env === 'object' && !Array.isArray(mcp.env) ? mcp.env : {},
+  };
+}
+function mcpShellCommand() {
+  return shellCommandFor(mcpRuntime(), {
+    command: state.setup?.mcp?.displayCommand,
+    path: state.setup?.mcp?.displayPath,
+  });
+}
+function mcpBlocked() {
+  return state.setup?.mcp?.blockedReason;
 }
 const ASC_PROMPT = () => t('prompt.asc');
 const PLAY_PROMPT = () => t('prompt.play');
 const MCP_PROMPT_KEYS = ['discover', 'sync', 'queueNext', 'checkSubmit', 'webhook', 'autoSubmit'];
 const MCP_PROMPTS = () => MCP_PROMPT_KEYS.map(key => [t(`mcp.${key}.title`), t(`mcp.${key}.body`)]);
 const MCP_CONFIGS = () => [
-  ['json', 'JSON', t('guide.jsonTab'), entry => JSON.stringify({ mcpServers: { 'shipq': { command: 'node', args: [entry] } } }, null, 2)
-    .replace(/\[\s+("[^"]+")\s+\]/, '[$1]')],
-  ['toml', 'Codex TOML', 'Codex config.toml', entry => `[mcp_servers.shipq]\ncommand = "node"\nargs = [${JSON.stringify(entry)}]`],
+  ['json', 'JSON', t('guide.jsonTab'), () => mcpJson(mcpRuntime())],
+  ['toml', 'Codex TOML', 'Codex config.toml', () => mcpToml(mcpRuntime())],
 ];
 const SOURCE = {
   shipq: 'source.shipq',
@@ -865,12 +877,13 @@ function guideView() {
   const code = h('code', {});
   guideRefs.code = code;
   const note = h('span', { class: 'mcp-note' });
-  const tabs = h('div', { class: 'seg', role: 'group', 'aria-label': t('guide.configFormat') });
+  const tabs = guideRefs.configTabs = h('div', { class: 'seg', role: 'group', 'aria-label': t('guide.configFormat') });
   const showConfig = value => {
     state.mcpConfig = value;
     const config = MCP_CONFIGS().find(([key]) => key === value) ?? MCP_CONFIGS()[0];
-    code.textContent = config[3](mcpEntry());
-    note.textContent = config[2];
+    const blocked = mcpBlocked();
+    code.textContent = blocked ? '' : config[3]();
+    note.textContent = blocked ? '' : config[2];
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.config === config[0]));
   };
   guideRefs.showConfig = () => showConfig(state.mcpConfig);
@@ -885,11 +898,11 @@ function guideView() {
         h('div', { class: 'mcp-hero-t' },
           h('h3', { text: t('guide.pasteTitle') }),
           h('span', { text: t('guide.pasteSub') })),
-        copyButton(() => setupPrompt(mcpDisplayEntry()), t('guide.mcpSetupCopy'))),
+        guideRefs.mcpSetupCopy = copyButton(() => setupPrompt(mcpShellCommand()), t('guide.mcpSetupCopy'))),
       promptText),
     h('div', { class: 'cfg-h' }, h('span', { class: 'cfg-t' }, icon('code', 14), t('guide.manualConfig')), note, built, h('span', { class: 'sp' }), tabs,
-      copyButton(() => code.textContent, t('guide.mcpConfigCopy'))),
-    h('pre', { class: 'mcp-code' }, code));
+      guideRefs.mcpConfigCopy = copyButton(() => code.textContent, t('guide.mcpConfigCopy'))),
+    guideRefs.codeBlock = h('pre', { class: 'mcp-code' }, code));
 
   const prompts = h('section', { class: 'sec step', 'aria-label': t('guide.step3Aria') },
     stepHead(3, t('guide.step3'), h('span', { class: 'hook-l' }, icon('send', 13, 2), t('guide.webhook')), webhookBadge()),
@@ -903,10 +916,6 @@ function guideView() {
 function mcpEntry() {
   const path = state.setup?.mcp?.scriptPath;
   return typeof path === 'string' && path ? path : MCP_ENTRY_PLACEHOLDER;
-}
-function mcpDisplayEntry() {
-  const path = state.setup?.mcp?.displayPath;
-  return typeof path === 'string' && path ? path : mcpEntry();
 }
 function setBadge(el, ok, okText, offText) {
   const failed = !state.setup || state.setup.failed;
@@ -926,7 +935,13 @@ function updateGuide() {
     guideRefs[key].textContent = result.label;
     guideRefs[key + 'Access'].textContent = result.note;
   }
-  setBadge(guideRefs.mcp, setup.mcp?.built, t('badge.serverReady'), t('badge.buildNeeded'));
+  const blocked = setup.mcp?.blockedReason;
+  if (blocked) {
+    guideRefs.mcp.className = 'badge is-off';
+    guideRefs.mcp.textContent = t('badge.moveNeeded');
+  } else {
+    setBadge(guideRefs.mcp, setup.mcp?.ready, t('badge.serverReady'), t('badge.buildNeeded'));
+  }
   guideRefs.ascSource.textContent = setup.asc?.configured ? t(SOURCE[setup.asc.source] ?? '') : '';
   const count = setup.play?.detectedAppsCount ?? 0;
   const shared = setup.play?.warnings?.[0];
@@ -935,8 +950,10 @@ function updateGuide() {
   guideRefs.playSource.title = shared
     ? [shared.code === 'PLAY_SHARED_SERVICE_ACCOUNT' ? t('warning.PLAY_SHARED_SERVICE_ACCOUNT') : shared.message, shared.projectDomain ? t('syncError.projectDomain', { domain: shared.projectDomain }) : '', t('guide.usedBy', { list: (shared.consumers ?? []).join(', ') })].filter(Boolean).join(' · ')
     : '';
-  guideRefs.built.textContent = setup.mcp && !setup.mcp.built ? t('guide.buildFirst') : '';
-  guideRefs.prompt.textContent = setupPrompt(mcpDisplayEntry());
+  guideRefs.built.textContent = blocked ? t('guide.moveAppFirst') : setup.mcp && !setup.mcp.built ? t('guide.buildFirst') : '';
+  guideRefs.prompt.textContent = blocked ? t(blocked === 'app-translocation' ? 'guide.appTranslocation' : 'guide.removableVolume') : setupPrompt(mcpShellCommand());
+  for (const element of [guideRefs.mcpSetupCopy, guideRefs.mcpConfigCopy, guideRefs.configTabs]) if (element) element.hidden = Boolean(blocked);
+  if (guideRefs.codeBlock) guideRefs.codeBlock.hidden = Boolean(blocked);
   // 웹훅 주소는 화면에 노출하지 않는다
   const hook = state.overview?.webhookConfigured;
   const failed = hook && state.overview.webhookFailed;

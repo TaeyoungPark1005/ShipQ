@@ -148,7 +148,8 @@ test('launchd output uses a five-minute interval and defaults to dry run', () =>
 
 test('dashboard is a read-only monitor without write controls', async () => {
   const read = (file: string) => readFile(new URL(`../public/${file}`, import.meta.url), 'utf8');
-  const [html, script, css, i18n] = await Promise.all([read('index.html'), read('app.js'), read('styles.css'), read('i18n.js')]);
+  const [html, script, mcpConfig, css, i18n] = await Promise.all([read('index.html'), read('app.js'), read('mcp-config.js'), read('styles.css'), read('i18n.js')]);
+  const client = script + mcpConfig;
   const { catalogs } = await import('../public/i18n.js') as { catalogs: { ko: Record<string, string> } };
   const ko = catalogs.ko;
   // 화면 문구는 app.js의 t(key) 배선과 i18n.js 카탈로그의 한국어 값이 함께 있어야 한다
@@ -232,7 +233,7 @@ test('dashboard is a read-only monitor without write controls', async () => {
   assert.equal(ko['badge.notSet'], '미설정');
   wired('guide.setupPrompt', '설정 프롬프트');
   wired('guide.ascNeed', '.p8 개인키 + Key ID + Issuer ID');
-  assert.equal(ko['prompt.setup'], 'ShipQ MCP 서버(node {entry})를 연결하고, 내 프로젝트 폴더에서 앱을 찾아 등록해 줘');
+  assert.equal(ko['prompt.setup'], 'ShipQ MCP 서버({command})를 연결하고, 내 프로젝트 폴더에서 앱을 찾아 등록해 줘');
   assert.ok(ko['mcp.discover.body'].includes('프로젝트 폴더를 모르면 먼저 나에게 물어봐 줘'));
   // 프롬프트 카드는 MCP_PROMPT_KEYS와 템플릿 키로 만든다
   assert.match(script, /MCP_PROMPT_KEYS = \['discover', 'sync', 'queueNext', 'checkSubmit', 'webhook', 'autoSubmit'\]/);
@@ -249,13 +250,18 @@ test('dashboard is a read-only monitor without write controls', async () => {
   for (const text of [
     '~/.config/shipq/asc-credentials.json', '~/.config/shipq/play-service-account.json', 'GOOGLE_PLAY_JSON_KEY',
     'mcp_servers.shipq', 'mcpServers',
-  ]) assert(script.includes(text), text);
+  ]) assert(client.includes(text), text);
   assert.doesNotMatch(script, /shipq (?:MCP|에서|대기열)/);
   // MCP 경로는 /api/setup의 mcp.scriptPath를 쓰고 사용자 경로를 하드코딩하지 않는다
   assert.match(script, /state\.setup\?\.mcp\?\.scriptPath/);
   assert.match(script, /state\.setup\?\.mcp\?\.displayPath/);
   assert.match(script, /copyButton\(\(\) => prompt\(\), t\('copyLabel', \{ label: t\('guide\.setupPrompt'\) \}\)\)/);
   assert.equal(ko['copyLabel'], '{label} 복사');
+  // 앱 위치 이동 안내에서는 설정 코드와 복사 도구를 숨기고 같은 경고를 두 번 보여 주지 않는다
+  assert.match(css, /\[hidden\] \{ display: none !important; \}/);
+  assert.match(script, /note\.textContent = blocked \? '' : config\[2\]/);
+  assert.match(script, /for \(const element of \[guideRefs\.mcpSetupCopy, guideRefs\.mcpConfigCopy, guideRefs\.configTabs\]\) if \(element\) element\.hidden = Boolean\(blocked\)/);
+  assert.match(script, /guideRefs\.codeBlock\.hidden = Boolean\(blocked\)/);
   assert.doesNotMatch(script, /\/Users\//);
   for (const cls of ['.step-n', '.badge.is-ok', '.badge.is-off', '.store-cards', '.nav-guide']) assert(css.includes(cls + ' {'), cls);
   // 복사는 표준 클립보드 API와 CSP 안의 숨긴 텍스트 대체 경로만 쓴다

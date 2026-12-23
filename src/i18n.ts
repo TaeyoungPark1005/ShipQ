@@ -39,6 +39,13 @@ const ko = {
   'discover.rootNotFound': '탐지 폴더가 없거나 폴더가 아닙니다: {path}. 폴더 위치를 확인하고 다시 지정해 주세요.',
   'discover.rootUnreadable': '탐지 폴더를 읽을 수 없습니다: {path}. 폴더 권한을 확인해 주세요.',
 
+  'db.configInvalidJson': 'ShipQ 데이터베이스 설정이 올바른 JSON이 아닙니다: {configPath}\ndatabasePath를 실제 데이터베이스 파일의 절대 경로로 고쳐 주세요',
+  'db.configInvalidShape': 'ShipQ 데이터베이스 설정의 최상위 값은 객체여야 합니다: {configPath}\ndatabasePath를 실제 데이터베이스 파일의 절대 경로로 고쳐 주세요',
+  'db.configInvalidPath': 'ShipQ 데이터베이스 설정의 databasePath는 절대 경로여야 합니다: {configPath}\ndatabasePath를 실제 데이터베이스 파일의 절대 경로로 고쳐 주세요',
+  'db.configTargetMissing': 'ShipQ 데이터베이스 설정이 없는 파일을 가리킵니다: {databasePath}\n파일을 복원하거나 {configPath}의 databasePath를 실제 데이터베이스 파일의 절대 경로로 고쳐 주세요\nShipQ는 빈 데이터베이스를 조용히 새로 만들지 않습니다',
+  'db.locationConflict': 'ShipQ 데이터베이스가 두 곳에 있어 어느 쪽을 쓸지 추측하지 않습니다:\n- 표준: {standardPath}\n- 저장소: {checkoutPath}\n{configPath}의 databasePath를 올바른 절대 경로로 지정한 뒤 ShipQ를 다시 시작하세요',
+  'db.checkoutMigrationTarget': '저장소 데이터베이스 이전 대상을 준비하지 못했습니다: {checkoutPath}',
+
   'launchd.macosOnly': 'launchd 상태 조회는 macOS에서만 지원합니다.',
   'launchd.statusFailed': 'launchd 상태를 조회하지 못했습니다 (종료 코드 {code}).',
   'launchd.noExitCode': '없음',
@@ -142,6 +149,13 @@ const en: Record<keyof typeof ko, string> = {
   'discover.rootRequired': 'Tell ShipQ which parent folder to scan. Use shipq apps discover --root <folder> in the CLI, the root argument in MCP, or the SHIPQ_PROJECTS_ROOT environment variable',
   'discover.rootNotFound': 'Discovery folder is missing or not a folder: {path}. Check the location and try again',
   'discover.rootUnreadable': 'Cannot read the discovery folder: {path}. Check folder permissions',
+
+  'db.configInvalidJson': 'ShipQ database config is not valid JSON: {configPath}\nSet databasePath to the absolute path of the real database file',
+  'db.configInvalidShape': 'ShipQ database config must contain an object at the top level: {configPath}\nSet databasePath to the absolute path of the real database file',
+  'db.configInvalidPath': 'databasePath in the ShipQ database config must be an absolute path: {configPath}\nSet databasePath to the absolute path of the real database file',
+  'db.configTargetMissing': 'ShipQ database config points to a missing database: {databasePath}\nRestore that file, or set databasePath in {configPath} to the absolute path of the real database file\nShipQ will not silently create an empty replacement',
+  'db.locationConflict': 'ShipQ found two databases and will not guess which one to use:\n- standard: {standardPath}\n- checkout: {checkoutPath}\nSet databasePath in {configPath} to the correct absolute path, then start ShipQ again',
+  'db.checkoutMigrationTarget': 'ShipQ could not prepare the checkout database migration target: {checkoutPath}',
 
   'launchd.macosOnly': 'launchd status is only supported on macOS',
   'launchd.statusFailed': 'Could not read launchd status (exit code {code})',

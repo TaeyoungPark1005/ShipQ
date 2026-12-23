@@ -7,7 +7,8 @@ import { findPlayCredentials } from '../adapters/play.js';
 import { resolveAscCredentials, type AscCredentialSource } from './asc-credentials.js';
 import type { App } from '../types.js';
 
-type Options = { env?: NodeJS.ProcessEnv; home?: string; projectRoot?: string };
+type McpRuntime = { command: string; args: string[]; env: Record<string, string>; built?: boolean };
+type Options = { env?: NodeJS.ProcessEnv; home?: string; projectRoot?: string; mcp?: McpRuntime };
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const projectRoot = basename(root.replace(/\/$/, '')) === 'dist-electron' ? resolve(root, '..') : root;
 
@@ -145,9 +146,24 @@ export async function inspectSetup(apps: readonly App[], options: Options = {}) 
     }
   }
   const warnings = await sharedPlayCredentialWarnings(apps, { env, home });
-  const scriptPath = join(options.projectRoot ?? projectRoot, 'dist', 'mcp', 'index.js');
-  const displayPath = scriptPath.startsWith(home + '/') ? '~/' + scriptPath.slice(home.length + 1) : scriptPath;
+  const runtime = options.mcp ?? {
+    command: 'node',
+    args: [join(options.projectRoot ?? projectRoot, 'dist', 'mcp', 'index.js')],
+    env: {},
+  };
+  const scriptPath = runtime.args[0] ?? '';
+  const shorten = (value: string) => value.startsWith(home + '/') ? '~/' + value.slice(home.length + 1) : value;
+  const displayPath = shorten(scriptPath);
+  const displayCommand = shorten(runtime.command);
+  const blockedReason = runtime.command.includes('/AppTranslocation/') ? 'app-translocation'
+    : runtime.command.startsWith('/Volumes/') ? 'removable-volume' : undefined;
+  const built = runtime.built ?? (scriptPath ? await file(scriptPath) : false);
   return { asc, play: { configured: source !== 'none', source, detectedAppsCount,
       ...(warnings.length ? { warnings } : {}) },
-    mcp: { scriptPath, displayPath, built: await file(scriptPath) }, fastlaneRequired: false as const };
+    mcp: {
+      command: runtime.command, args: runtime.args, env: runtime.env,
+      scriptPath, displayPath, displayCommand,
+      built, ready: built && !blockedReason,
+      ...(blockedReason ? { blockedReason } : {}),
+    }, fastlaneRequired: false as const };
 }

@@ -14,16 +14,23 @@ The menu-bar popover shows every app's store review state at a glance:
 
 The dashboard, CLI, and MCP interface support Korean and English. Set `SHIPQ_LANG` to `ko` or `en`, or choose the language in the app settings.
 
-## Requirements
+## Download and install the desktop app
 
-- Node.js 24.12 or newer and npm
-- macOS for the menu-bar desktop app and macOS notifications
-- A Mac is required to build or run the desktop app; the CLI and MCP server are plain Node.js code, but the project is developed and tested on macOS
-- App Store Connect and/or Google Play credentials that you create and authorize yourself
+The intended download location is <https://github.com/TaeyoungPark1005/ShipQ/releases>. If no release assets are visible yet, use the source build below. When assets are present, choose the DMG matching your Mac: `arm64` for Apple silicon or `x64` for Intel. Open the DMG and move `ShipQ.app` to `Applications` before launching it.
 
-There is no published npm package and no signed desktop distribution. Clone and build this repository yourself.
+The app is ad-hoc signed and is not notarized by Apple. If macOS blocks the first launch, follow Apple's official instructions in [Open an app by overriding security settings](https://support.apple.com/guide/mac-help/open-an-app-by-overriding-security-settings-mh40617/mac): try to open ShipQ, then open **System Settings** > **Privacy & Security**, choose **Open Anyway**, and confirm. Do not run the app from the DMG volume.
 
-## Quick start
+The downloaded app contains its own Node-compatible runtime and MCP server. Node.js is not required for the desktop app. The app does not include a database or store credentials.
+
+When using only the downloaded app, these boundaries apply:
+
+- The dashboard and menu bar are for monitoring, settings, and notifications. Registering apps, adding or approving queue items, and changing `autoSubmit` are done through the connected agent's MCP tools, not in the app UI.
+- Live review submission is blocked by default. `shipq_tick_live` passes the write-approval check only in an MCP process whose configuration `env` explicitly contains `ASC_WRITE_APPROVED` set to `"1"` (iOS/macOS) or `PLAY_WRITE_APPROVED` set to `"1"` (Android). The dashboard does not generate this value. Advance approval of the queue item and `confirmLive: true` are still required.
+- A Finder-launched app's periodic automatic submission does not receive those environment variables, so it cannot proceed to a live submission. Automatic submission currently requires the source-installed CLI and launchd path, and that process environment must also contain the same write-approval variable.
+
+## Build and run from source
+
+Use this path for development or for the CLI and MCP server outside the desktop app.
 
 ### 1. Clone, install, and build
 
@@ -39,6 +46,8 @@ alias shipq="$PWD/dist/cli.js"
 Run the local dashboard with `npm start` (or `npm run dev` during development). It listens on <http://127.0.0.1:4780>. The server assumes a trusted local user. Do not expose it to a network, tunnel, or remote machine.
 
 ### 2. Prepare store keys
+
+This applies to both the desktop app and a source checkout.
 
 | Apps you manage | Credentials you need |
 | --- | --- |
@@ -145,7 +154,7 @@ For an app-specific Google key, use `~/.config/<app-name>/play-service-account.j
 
 ### 3. Connect MCP
 
-After `npm run build`, configure your MCP client to run `node` with the absolute path to `dist/mcp/index.js`:
+The dashboard setup guide shows the exact JSON, Codex TOML, and setup prompt for the running installation and is the preferred source. For a source checkout after `npm run build`, configure your MCP client to run `node` with the absolute path to `dist/mcp/index.js`:
 
 ```json
 {
@@ -159,6 +168,22 @@ After `npm run build`, configure your MCP client to run `node` with the absolute
 ```
 
 For TOML-based clients, put the same command and arguments under `mcp_servers.shipq`. The MCP server uses stdio only and does not require the HTTP server. Its stdout is reserved for MCP messages.
+
+For a downloaded app moved to `Applications`, the generated configuration uses the app itself as the runtime:
+
+```json
+{
+  "mcpServers": {
+    "shipq": {
+      "command": "/Applications/ShipQ.app/Contents/MacOS/ShipQ",
+      "args": ["/Applications/ShipQ.app/Contents/Resources/app.asar/dist-electron/src/mcp/index.js"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+If the app is in another folder, copy the exact values from its dashboard setup guide instead of editing this example by hand. If macOS is running the app from App Translocation or the DMG volume, the guide does not offer copyable configuration and asks you to move the app first.
 
 ### 4. Detect and register apps
 
@@ -185,17 +210,18 @@ Apple `build` values are App Store Connect build resource IDs. Android `build` v
 npm ci
 npm run electron:dev    # development run
 npm run electron:pack   # creates a local .app under release/
+npm run electron:dist   # creates arm64 and x64 DMG and zip artifacts under release/
 ```
 
-The desktop app is unsigned and unnotarized, and the packaged `.app` records the build checkout location as a path relative to the builder's home directory. It is not a distributable build. Every user must build it from their own checkout. The database is not bundled. If you move the checkout, package the app again or set the same absolute `SHIPQ_DB_PATH` for both the CLI and the desktop app environment.
+The desktop app is ad-hoc signed and unnotarized. Packaged builds do not contain the checkout path or a database. They resolve the database with the same rules as the CLI and MCP server.
 
 Desktop behavior:
 
 - If port 4780 is occupied, the app uses another loopback port.
 - Closing the window leaves the app in the menu bar. Reopen it from the Dock or menu; quit with Cmd+Q or the menu command.
-- The periodic worker starts five minutes after launch and then runs every five minutes. Store-state sync continues while global pause is on. If an app has `autoSubmit` enabled, a periodic run may attempt automatic submission only when every live safeguard passes.
+- The periodic worker starts five minutes after launch and then runs every five minutes. Store-state sync continues while global pause is on. If an app has `autoSubmit` enabled, a periodic run evaluates automatic submission only when every live safeguard passes. In a Finder-launched downloaded app, the shell write-approval variable is absent, so automatic submission cannot proceed to a live write.
 - HTTP clients of the desktop monitor cannot edit apps or queues and cannot request dry-run or live ticks. New rejections can produce macOS notifications.
-- When launched from Finder, credential or write-approval variables set only in a shell may not be present.
+- When launched from Finder, credential variables set only in a shell may not be present.
 
 ## Safeguards
 
@@ -248,7 +274,7 @@ shipq launchd status
 
 By default, adding a queue item cancels older queued items for the same app and places the new item first; `--keep-queued` stacks it behind them. Changing notes, app paths, release settings, or other material input requires approval again. Android companion tracks are extra Play tracks (for example `wear:production`) with their own versionCodes.
 
-`shipq launchd render` prints a launchd plist for a 300-second periodic dry run; `--live` must be selected explicitly. Render it again if the executable moves. ShipQ does not install the plist. The intended install location is `~/Library/LaunchAgents/com.jocoding.shipq.plist`. Login-shell environment variables and `PATH` are not automatically inherited by launchd. Do not put key contents or webhook URLs in the plist or repository.
+`shipq launchd render` prints a launchd plist for a 300-second periodic dry run; `--live` must be selected explicitly. Render it again if the executable moves. ShipQ does not install the plist. The intended install location is `~/Library/LaunchAgents/com.jocoding.shipq.plist`. Login-shell environment variables and `PATH` are not automatically inherited by launchd. The rendered plist does not include a write-approval variable, so an operator must explicitly add that variable to the plist environment before automatic submission can use it. Do not put key contents or webhook URLs in the plist or repository.
 
 ## MCP reference
 
@@ -307,7 +333,7 @@ The CLI server binds to `127.0.0.1` and validates the `Host`, `Origin`, and `Sec
 | `GET /api/setup`, `POST /api/setup/verify` | Inspect credential setup and verify read access |
 | `GET/POST /api/settings/notifications` | Read or update notification settings |
 
-The desktop app runs a restricted monitor server. It permits dashboard reads, setup and notification operations, read-only sync, and global pause; it rejects app and queue editing plus dry-run/live tick requests from HTTP clients. Its internal periodic worker may still perform automatic submission when an app has `autoSubmit` enabled and all live safeguards pass.
+The desktop app runs a restricted monitor server. It permits dashboard reads, setup and notification operations, read-only sync, and global pause; it rejects app and queue editing plus dry-run/live tick requests from HTTP clients. Its internal periodic worker evaluates automatic submission under the same live safeguards; in a Finder-launched downloaded app the missing write approval prevents live submission.
 
 ## Credential lookup order
 
@@ -335,7 +361,7 @@ ShipQ reads the production track and release lifecycle. If `PLAY_READ_EDIT_ID` i
 
 ## Incident response
 
-The default database is `.data/shipq.db` inside the checkout. `SHIPQ_DB_PATH` takes precedence, then `SHIPQ_DB`, then the default. If only the legacy `.data/srq.db` exists, it is copied consistently to the new default on first run and the old file is left as a backup. CLI, server, MCP, desktop app, and launchd must use the same database file. Do not copy just one file from a live WAL database as a backup.
+ShipQ uses one database across the CLI, server, MCP, desktop app, and launchd rendering. The location is resolved in this order: `SHIPQ_DB_PATH`, `SHIPQ_DB`, the absolute `databasePath` in `~/.config/shipq/config.json`, then the platform standard location. On macOS the standard location is `~/Library/Application Support/ShipQ/shipq.db`; on other desktop platforms it is the platform application-data location. In a source checkout with no configured or standard database, an existing `.data/shipq.db` is adopted in place and recorded in `config.json`; it is not copied. If only the legacy `.data/srq.db` exists, the existing consistent copy first creates `.data/shipq.db`, which is then adopted while the legacy file is left in place. If both the standard database and checkout database exist, ShipQ stops with an error instead of guessing. A missing configured target, malformed configuration, or non-absolute configured path is also an error. Do not copy just one file from a live WAL database as a backup.
 
 `tick` and `sync` share a `.lock` file beside the database. If `busy` persists after an abnormal exit, inspect the PID in the lock with `shipq lock status` and compare the last store operation in the console. Only when the old process is definitely stopped should the lock be cleared with `shipq lock clear --confirm` or the equivalent confirmed API/MCP call.
 

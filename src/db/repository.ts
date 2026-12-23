@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
 import { backfillCycles, reviewStats, type ReviewCycle, type ReviewOutcome } from '../core/review-stats.js';
 import { APPROVED_STATES, RELEASED_STATES } from '../core/review-states.js';
 import { blockers } from '../core/blockers.js';
@@ -12,17 +11,12 @@ import { migrations } from './migrations.js';
 import { nextApproved, observedOutcome } from '../core/slot-policy.js';
 import { defaults, mergePreferences, notificationPatch, parseNotificationSettings, syncInterval } from '../core/preferences.js';
 import { normalizeSyncError } from '../core/sync-error.js';
-import { copyDatabaseConsistently } from './legacy.js';
+import { databasePath } from './location.js';
 
 const appFields = 'approved_at AS approvedAt,id,slug,platform,bundleId,repoPath,play_key_path AS playKeyPath,releaseType,paused,slot,last_store_state AS storeState,last_version AS version,last_build AS build,auto_submit AS autoSubmit,in_review_since AS inReviewSince,asc_app_id AS ascAppId,last_sync_at AS lastAt,last_sync_ok_at AS lastOkAt,sync_fail_count AS failCount,last_sync_error AS error,last_outcome AS lastOutcome,last_outcome_at AS lastOutcomeAt';
 const cycleFields = `id,appId,version,build,started_at AS startedAt,approved_at AS approvedAt,
   ended_at AS endedAt,outcome,started_source AS startedSource,queueId`;
-const defaultDb = fileURLToPath(new URL('../../.data/shipq.db', import.meta.url));
-const legacyDefaultDb = fileURLToPath(new URL('../../.data/srq.db', import.meta.url));
-
-export function databasePath(fallback = defaultDb): string {
-  return process.env.SHIPQ_DB_PATH || process.env.SHIPQ_DB || fallback;
-}
+export { databasePath } from './location.js';
 
 type Input = Record<string, unknown>;
 type QueuePatch = Partial<Pick<QueueItem, 'approved' | 'position' | 'notes' | 'companionTracks'>> & { status?: 'cancelled' };
@@ -145,7 +139,6 @@ export class Repository {
   constructor(path = databasePath(), private readonly clock: () => number = Date.now) {
     if (path !== ':memory:') {
       mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
-      if (resolve(path) === resolve(defaultDb)) copyDatabaseConsistently(legacyDefaultDb, path);
     }
     this.db = new DatabaseSync(path, { enableForeignKeyConstraints: true, timeout: 5000 });
     this.path = path === ':memory:' ? path : realpathSync(path);

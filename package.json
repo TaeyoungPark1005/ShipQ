@@ -17,7 +17,8 @@
     "start": "node dist/cli.js serve",
     "electron:dev": "npm run electron:build && electron .",
     "electron:build": "tsc -p tsconfig.electron.json && node electron/assets.mjs",
-    "electron:pack": "npm run electron:build && electron-builder --mac dir --publish never"
+    "electron:pack": "npm run electron:build && electron-builder --mac dir --publish never",
+    "electron:dist": "npm run electron:build && electron-builder --mac dmg zip --arm64 --x64 --publish never"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
@@ -35,8 +36,10 @@
       "target": [
         "dir"
       ],
-      "identity": null,
-      "icon": "build/icon.icns"
+      "identity": "-",
+      "icon": "build/icon.icns",
+      "hardenedRuntime": false,
+      "notarize": false
     },
     "asar": true,
     "directories": {
@@ -46,7 +49,8 @@
       "dist-electron/**/*",
       "!dist-electron/src/cli.js",
       "!dist-electron/electron/preload.js"
-    ]
+    ],
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

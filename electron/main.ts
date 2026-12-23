@@ -1,8 +1,8 @@
-import { app, BrowserWindow, Notification, ipcMain, net, powerMonitor, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, Notification, ipcMain, net, powerMonitor, screen, shell } from 'electron';
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Repository, databasePath } from '../src/db/repository.js';
 import { createReviewServer } from '../src/server/index.js';
 import type { TickOptions } from '../src/core/worker.js';
@@ -10,7 +10,7 @@ import type { CelebrationSound, DesktopSettings, NotificationMeta, NotificationS
 import { createPopover } from './popover.js';
 import { createTray } from './tray.js';
 import { desktopWorker, externalLink, listen, scheduleSync } from './runtime.js';
-import { t } from '../src/i18n.js';
+import { configureLanguage, t } from '../src/i18n.js';
 
 const SYSTEM_SOUNDS = new Set<CelebrationSound>(['Glass', 'Hero', 'Funk', 'Ping', 'Purr']);
 
@@ -41,9 +41,13 @@ function openDashboard() {
 async function start() {
   // 패키징본은 Info.plist의 icon.icns를 Dock·Finder에 쓴다. 개발 실행(electron .)만 같은 아이콘을 직접 단다
   if (!app.isPackaged) app.dock?.setIcon(resolve(import.meta.dirname, '../../build/icon.png'));
-  const project = JSON.parse(readFileSync(new URL('../project.json', import.meta.url), 'utf8'));
-  const projectRoot = resolve(homedir(), project);
-  const repo = new Repository(databasePath(resolve(projectRoot, '.data/shipq.db')));
+  configureLanguage('system', app.getLocale());
+  const checkoutRoot = app.isPackaged ? null : resolve(import.meta.dirname, '../..');
+  const repo = new Repository(databasePath({ checkoutRoot }));
+  const mcpScript = fileURLToPath(new URL('../src/mcp/index.js', import.meta.url));
+  const mcpEnv: Record<string, string> = { ELECTRON_RUN_AS_NODE: '1' };
+  // electron:dev runs the same compiled tree as the packaged app, but the checkout adoption rules still apply there.
+  if (!app.isPackaged) mcpEnv.SHIPQ_DB = repo.path;
   let dashboardUrl = '';
   function triggerCelebration(effect: NotificationMeta['effect'], payload: { appSlug?: string; version?: string | null; message: string }) {
     if (!effect || effect === 'none' || quitting) return;
@@ -120,7 +124,9 @@ async function start() {
     catch { console.warn(t('electron.loginItemFailed')); }
   }
   const worker = desktopWorker(repo, notify);
-  const server = createReviewServer(repo, { readOnlyMonitor: true, desktopWorker: worker.run, testNotify, onDesktopSettings, projectRoot, systemLocale: app.getLocale() });
+  const server = createReviewServer(repo, { readOnlyMonitor: true, desktopWorker: worker.run, testNotify, onDesktopSettings,
+    mcp: { command: process.execPath, args: [mcpScript], env: mcpEnv, built: existsSync(mcpScript) },
+    systemLocale: app.getLocale() });
   let tray: ReturnType<typeof createTray> | undefined;
   let popover: ReturnType<typeof createPopover> | undefined;
   let schedule: ReturnType<typeof scheduleSync> | undefined;
@@ -205,6 +211,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   void app.whenReady().then(start).catch((error: Error) => {
     console.error(t('electron.startupFailed'), error.name);
+    const message = error instanceof Error && error.message ? error.message : String(error);
+    try { dialog.showErrorBox('ShipQ', message); } catch { /* The dialog must never hide the original startup failure. */ }
     process.exitCode = 1;
     app.quit();
   });

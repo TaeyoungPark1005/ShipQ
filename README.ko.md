@@ -12,9 +12,25 @@
 
 *데모 데이터로 찍은 화면.*
 
-화면과 CLI는 한국어·영어를 지원한다. `SHIPQ_LANG`을 `ko` 또는 `en`으로 지정하거나 설정에서 언어를 고른다. 배포된 npm 패키지나 서명된 데스크톱 배포본은 없으므로 저장소를 복제해 직접 빌드한다.
+화면과 CLI는 한국어·영어를 지원한다. `SHIPQ_LANG`을 `ko` 또는 `en`으로 지정하거나 설정에서 언어를 고른다.
 
-## 빠른 시작
+## 데스크톱 앱 내려받기
+
+배포 파일 위치는 <https://github.com/TaeyoungPark1005/ShipQ/releases> 이다. 아직 릴리스 파일이 보이지 않으면 아래 「소스에서 빌드와 실행」을 사용한다. 파일이 보이면 Mac에 맞는 DMG를 고른다. Apple silicon은 `arm64`, Intel은 `x64`다. DMG를 열고 `ShipQ.app`을 `응용 프로그램` 폴더로 옮긴 뒤 실행한다.
+
+앱은 ad-hoc 서명돼 있고 Apple 공증은 받지 않았다. 첫 실행이 막히면 Apple 공식 문서 [보안 설정을 재정의해 앱 열기](https://support.apple.com/ko-kr/guide/mac-help/mh40617/mac)를 따라 앱을 한 번 열어 본 뒤 **시스템 설정** > **개인정보 보호 및 보안**에서 **그래도 열기**를 눌러 확인한다. DMG 안에서 바로 실행하지 않는다.
+
+내려받은 앱에는 Node 호환 실행 환경과 MCP 서버가 들어 있으므로 데스크톱 앱만 쓸 때 Node.js가 필요 없다. 데이터베이스와 스토어 자격 증명은 앱에 포함되지 않는다.
+
+내려받은 앱만 쓸 때의 범위는 다음과 같다.
+
+- 앱 화면과 메뉴바는 조회·설정·알림용이다. 앱 등록, 대기열 추가와 승인, `autoSubmit` 변경은 화면에서 하지 않고 연결한 에이전트의 MCP 도구로 한다.
+- 실제 심사 제출은 기본으로 막혀 있다. 사용자가 MCP 설정의 `env`에 `ASC_WRITE_APPROVED` 값 `"1"`(iOS·macOS) 또는 `PLAY_WRITE_APPROVED` 값 `"1"`(Android)을 직접 추가한 MCP 프로세스에서만 `shipq_tick_live`가 쓰기 승인 검사를 통과한다. 대시보드는 이 값을 만들어 주지 않는다. 대기열 항목의 사전 승인과 `confirmLive: true`도 그대로 필요하다.
+- Finder로 연 앱의 주기 자동 제출은 이 환경 변수를 받지 못하므로 실제 제출로 이어지지 않는다. 현재 자동 제출은 소스 설치의 CLI와 launchd 경로가 필요하며, 그 프로세스 환경에도 같은 쓰기 승인 변수가 있어야 한다.
+
+## 소스에서 빌드와 실행
+
+개발하거나 데스크톱 앱 밖에서 CLI·MCP 서버를 쓰려면 이 방법을 사용한다.
 
 ### 1. 저장소 설치와 빌드
 
@@ -32,6 +48,8 @@ alias shipq="$PWD/dist/cli.js"
 개발 서버는 `npm run dev`, 빌드한 서버는 `npm start`로 실행한다. 기본 주소는 http://127.0.0.1:4780 이다. 로컬 사용자 신뢰를 전제로 하며 네트워크나 터널에 공개하지 않는다. 대시보드에서 앱 슬롯과 심사 대기열을 확인하고 앱 탐지·동기화·드라이런·일시정지를 관리한다.
 
 ### 2. 스토어 키 준비
+
+이 절차는 데스크톱 앱과 소스 실행에 모두 적용된다.
 
 | 관리할 앱 | 필요한 자격 증명 |
 | --- | --- |
@@ -138,7 +156,7 @@ Google Play 서비스 계정 JSON 파일 형식은 다음과 같다. 개인키�
 
 ### 3. MCP 연결
 
-MCP 클라이언트의 명령은 `node`, 인수는 이 저장소의 절대 경로 `/절대경로/ShipQ/dist/mcp/index.js`로 지정한다. JSON 설정 예시는 다음과 같다.
+실행 중인 설치 형태에 맞는 JSON, Codex TOML, 설정 프롬프트는 대시보드 설정 안내가 생성하므로 이 값을 우선 사용한다. 소스에서 `npm run build`를 마친 경우 MCP 클라이언트의 명령은 `node`, 인수는 이 저장소의 절대 경로 `/절대경로/ShipQ/dist/mcp/index.js`로 지정한다. JSON 설정 예시는 다음과 같다.
 
 ```json
 {
@@ -152,6 +170,22 @@ MCP 클라이언트의 명령은 `node`, 인수는 이 저장소의 절대 경�
 ```
 
 TOML을 쓰는 클라이언트는 같은 값을 `mcp_servers.shipq` 아래에 둔다. MCP 서버는 stdio만 사용하며 HTTP 서버가 필요 없다.
+
+내려받은 앱을 `응용 프로그램`에 둔 경우 생성되는 설정은 앱 자체를 실행 환경으로 사용한다.
+
+```json
+{
+  "mcpServers": {
+    "shipq": {
+      "command": "/Applications/ShipQ.app/Contents/MacOS/ShipQ",
+      "args": ["/Applications/ShipQ.app/Contents/Resources/app.asar/dist-electron/src/mcp/index.js"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+앱을 다른 폴더에 뒀다면 이 예시를 손으로 고치지 말고 실행 중인 앱의 대시보드 설정 안내에 표시된 값을 복사한다. macOS App Translocation이나 DMG 안에서 실행 중이면 설정 복사를 제공하지 않고 앱을 옮기라고 안내한다.
 
 ### 4. 앱 탐지와 등록
 
@@ -197,7 +231,7 @@ shipq queue cancel 1
 
 ## MCP (stdio)
 
-빌드 후 MCP 클라이언트의 명령은 `node`, 인수는 `/절대경로/ShipQ/dist/mcp/index.js`로 지정한다. 저장소에서 직접 실행할 때는 `node dist/mcp/index.js`다. HTTP 서버가 필요 없으며 stdout은 MCP 통신 전용이다. 도구 결과는 `structuredContent`, 호출 오류는 `isError: true`와 오류 코드로 확인한다.
+실행 형태별 MCP 연결 값은 위 「MCP 연결」 절과 대시보드 설정 안내를 따른다. 소스 저장소에서는 `node dist/mcp/index.js`를 직접 실행할 수 있고, 내려받은 앱은 앱 안의 MCP를 앱 실행 파일로 연다. HTTP 서버가 필요 없으며 stdout은 MCP 통신 전용이다. 도구 결과는 `structuredContent`, 호출 오류는 `isError: true`와 오류 코드로 확인한다.
 
 - `shipq_overview`, `shipq_apps_list`, `shipq_events_list`로 상태를 읽는다. 이벤트는 최신순이며 `limit`은 1~200이다.
 - `shipq_apps_discover`로 후보를 확인한다. 선택적 `root`에 프로젝트 상위 폴더를 넘길 수 있으며, 생략 시 `SHIPQ_PROJECTS_ROOT`와 등록된 앱의 부모 폴더를 사용한다. `shipq_apps_add`에 `slug`, `platform`, `repoPath`, `bundleId`(Android는 `packageName` 사용 가능)를 보낸다. `releaseType` 기본값은 `AFTER_APPROVAL`이다. `shipq_apps_update`는 숫자 `appId`와 `paused`, `autoSubmit`, `releaseType` 또는 앱별 `playKeyPath`를 받는다.
@@ -225,7 +259,7 @@ shipq queue cancel 1
 
 ## launchd
 
-`shipq launchd render`는 300초 간격의 dry-run plist를 표준 출력으로 보낸다. `--live`는 명시적으로만 선택한다. 실행 파일이 이동하면 다시 렌더링한다. 설치 대상은 `~/Library/LaunchAgents/com.jocoding.shipq.plist`이며, 도구가 자동 등록하지 않는다. `shipq launchd status`는 등록 상태만 조회한다. 로그인 셸의 환경 변수와 PATH는 launchd에 자동 상속되지 않는다. 키 내용과 웹훅 URL을 plist나 저장소에 넣지 않는다.
+`shipq launchd render`는 300초 간격의 dry-run plist를 표준 출력으로 보낸다. `--live`는 명시적으로만 선택한다. 실행 파일이 이동하면 다시 렌더링한다. 설치 대상은 `~/Library/LaunchAgents/com.jocoding.shipq.plist`이며, 도구가 자동 등록하지 않는다. `shipq launchd status`는 등록 상태만 조회한다. 로그인 셸의 환경 변수와 PATH는 launchd에 자동 상속되지 않는다. 렌더링 결과에는 쓰기 승인 변수가 들어가지 않으므로, 자동 제출을 쓰려면 운영자가 plist 환경에 해당 변수를 명시적으로 추가해야 한다. 키 내용과 웹훅 URL을 plist나 저장소에 넣지 않는다.
 
 ## 계정과 상태 판정
 
@@ -235,7 +269,7 @@ shipq queue cancel 1
 
 ## 장애 대응
 
-DB 기본 위치는 저장소의 `.data/shipq.db`다. 이전 기본 파일 `.data/srq.db`만 있으면 첫 실행 때 SQLite 일관 읽기로 새 위치에 복사하고 이전 파일은 백업으로 남긴다. 경로는 `SHIPQ_DB_PATH` → `SHIPQ_DB` → 기본 위치 순으로 결정한다. CLI·서버·MCP·Electron·launchd는 같은 파일을 사용해야 한다. WAL 사용 중 파일 하나만 복사해 백업하지 않는다. tick과 sync는 DB 옆의 `.lock` 파일을 공유한다. 비정상 종료 후 busy가 지속되면 락에 기록된 PID와 실제 실행 중인 프로세스를 확인하고 스토어의 마지막 작업을 대조한다. 기존 실행이 종료된 것이 확실할 때만 남은 락을 수동 정리한다.
+CLI·서버·MCP·Electron·launchd는 같은 데이터베이스를 쓴다. 위치는 `SHIPQ_DB_PATH` → `SHIPQ_DB` → `~/.config/shipq/config.json`의 절대 경로 `databasePath` → 플랫폼 표준 위치 순으로 결정한다. macOS 표준 위치는 `~/Library/Application Support/ShipQ/shipq.db`이고 다른 데스크톱 플랫폼은 그 플랫폼의 응용 프로그램 데이터 위치다. 소스 저장소에서 실행할 때 설정된 DB와 표준 DB가 없고 저장소 `.data/shipq.db`만 있으면 복사하지 않고 그 파일을 채택해 `config.json`에 기록한다. 이전 `.data/srq.db`만 있으면 기존 방식의 일관 복사로 `.data/shipq.db`를 먼저 만들고 그 파일을 채택하며 이전 파일은 남겨 둔다. 표준 DB와 저장소 DB가 둘 다 있으면 추측하지 않고 오류로 멈춘다. 설정이 가리키는 파일이 없거나 설정이 깨졌거나 절대 경로가 아니어도 오류다. WAL 사용 중 파일 하나만 복사해 백업하지 않는다. tick과 sync는 DB 옆의 `.lock` 파일을 공유한다. 비정상 종료 후 busy가 지속되면 락에 기록된 PID와 실제 실행 중인 프로세스를 확인하고 스토어의 마지막 작업을 대조한다. 기존 실행이 종료된 것이 확실할 때만 남은 락을 수동 정리한다.
 
 승인된 대기 항목 중 position, id 순으로 앱당 한 건씩 처리한다. 노트·앱 경로·릴리즈 설정을 수정하면 재승인이 필요하다. 심사 거절 원인을 해결한 후 상태를 동기화하고 명시적으로 앱을 재개한다. `uncertain`은 응답 유실 등으로 원격 결과를 확정하지 못한 상태다. 동일 버전과 빌드의 후속 증거가 없으면 추가 제출을 차단한다. 다른 빌드를 임의로 재등록해 우회하지 않는다.
 
@@ -247,7 +281,7 @@ DB 기본 위치는 저장소의 `.data/shipq.db`다. 이전 기본 파일 `.dat
 
 ## macOS 메뉴바 앱
 
-- `npm ci` 후 `npm run electron:dev`로 실행한다. `npm run electron:build`는 데스크톱 코드와 웹 자산을 준비하고, `npm run electron:pack`은 release 아래에 현재 Mac용 로컬 .app을 생성한다. 서명·공증되지 않았고 배포본이 아니므로 각자 자신의 저장소에서 빌드해야 한다.
-- .app에는 빌드한 저장소 위치가 홈 기준 상대 경로로 기록된다. DB는 번들에 포함하지 않는다. 저장소를 옮기면 다시 패키징하거나 같은 절대 경로의 SHIPQ_DB_PATH를 CLI와 앱 실행 환경 모두에 지정한다.
+- `npm ci` 후 `npm run electron:dev`로 실행한다. `npm run electron:build`는 데스크톱 코드와 웹 자산을 준비하고, `npm run electron:pack`은 release 아래에 현재 Mac용 로컬 .app을 생성한다. `npm run electron:dist`는 arm64와 x64의 DMG·zip을 release 아래에 만든다.
+- 앱은 ad-hoc 서명되고 공증되지 않는다. 패키징된 앱에는 저장소 경로와 데이터베이스가 들어가지 않으며 CLI·MCP와 같은 규칙으로 데이터베이스 위치를 정한다.
 - 4780이 사용 중이면 별도 로컬 포트에서 열린다. 창을 닫아도 메뉴바에 남으며 Dock 또는 메뉴에서 다시 연다. Cmd+Q 또는 메뉴의 종료로 끝낸다.
-- 실행 5분 후부터 5분마다 주기 워커가 스토어 상태를 동기화한다. 전역 정지 중에도 상태 조회는 계속한다. `autoSubmit`이 켜진 앱은 모든 라이브 안전 조건을 통과할 때만 주기 실행에서 자동 제출을 시도한다. 데스크톱 모니터는 앱·큐 편집과 드라이런·실제 제출 HTTP 요청을 거부한다. 새 리젝은 macOS 알림으로 표시한다. Finder에서 실행하면 셸에만 설정한 인증·쓰기 승인 환경 변수가 전달되지 않을 수 있다.
+- 실행 5분 후부터 5분마다 주기 워커가 스토어 상태를 동기화한다. 전역 정지 중에도 상태 조회는 계속한다. `autoSubmit`이 켜진 앱은 주기 실행에서 자동 제출 조건을 계산하지만 모든 라이브 안전 조건을 통과해야 한다. Finder로 연 내려받은 앱에는 셸의 쓰기 승인 변수가 없으므로 자동 제출은 실제 제출로 진행되지 않는다. 데스크톱 모니터는 앱·큐 편집과 드라이런·실제 제출 HTTP 요청을 거부한다. 새 리젝은 macOS 알림으로 표시한다. Finder에서 실행하면 셸에만 설정한 인증 환경 변수도 전달되지 않을 수 있다.

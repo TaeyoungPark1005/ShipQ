@@ -236,3 +236,47 @@ test('setup still warns when several apps intentionally share the AlphaApp Play 
   assert.deepEqual(warning?.consumers, ['alphaapp', 'lensdemo', 'petdemo']);
   assert.deepEqual(warning?.keyPaths, [key]);
 });
+
+test('setup returns the complete repository MCP command contract', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'setup-mcp-contract-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const project = join(home, 'shipq checkout');
+  const state = await inspectSetup([], { home, env: { HOME: home }, projectRoot: project });
+  const script = join(project, 'dist', 'mcp', 'index.js');
+  assert.equal(state.mcp.command, 'node');
+  assert.deepEqual(state.mcp.args, [script]);
+  assert.deepEqual(state.mcp.env, {});
+  assert.equal(state.mcp.scriptPath, script);
+  assert.equal(state.mcp.built, false);
+  assert.equal(state.mcp.ready, false);
+});
+
+test('setup returns packaged MCP command, asar args, node-mode env and readiness', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'setup-mcp-packaged-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const command = '/Applications/ShipQ.app/Contents/MacOS/ShipQ';
+  const script = '/Applications/ShipQ.app/Contents/Resources/app.asar/dist-electron/src/mcp/index.js';
+  const state = await inspectSetup([], { home, env: { HOME: home }, mcp: {
+    command, args: [script], env: { ELECTRON_RUN_AS_NODE: '1' }, built: true,
+  } });
+  assert.equal(state.mcp.command, command);
+  assert.deepEqual(state.mcp.args, [script]);
+  assert.deepEqual(state.mcp.env, { ELECTRON_RUN_AS_NODE: '1' });
+  assert.equal(state.mcp.ready, true);
+  assert.equal(state.mcp.blockedReason, undefined);
+});
+
+test('setup marks AppTranslocation and removable-volume MCP configurations as not copyable', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'setup-mcp-blocked-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  for (const [command, reason] of [
+    ['/private/var/folders/x/AppTranslocation/abc/d/ShipQ.app/Contents/MacOS/ShipQ', 'app-translocation'],
+    ['/Volumes/ShipQ/ShipQ.app/Contents/MacOS/ShipQ', 'removable-volume'],
+  ] as const) {
+    const state = await inspectSetup([], { home, env: { HOME: home }, mcp: {
+      command, args: ['/tmp/app.asar/dist-electron/src/mcp/index.js'], env: { ELECTRON_RUN_AS_NODE: '1' }, built: true,
+    } });
+    assert.equal(state.mcp.ready, false);
+    assert.equal(state.mcp.blockedReason, reason);
+  }
+});

@@ -6,6 +6,7 @@ import test, { type TestContext } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { writeEnabled } from '../src/core/worker-state.js';
 import { Repository } from '../src/db/repository.js';
 import { createMcpServer } from '../src/mcp/server.js';
 import type { Adapter } from '../src/types.js';
@@ -171,6 +172,31 @@ test('queue changes are atomic, protect status and filter terminal rows independ
   await reject('shipq_queue_delete', { itemId });
   await run('shipq_queue_delete', { itemId: first.id });
   assert.deepEqual(repo.queue(), [repo.item(candidate.id), other]);
+});
+
+test('store write approval variables enable only the matching platform in the MCP process', t => {
+  const keys = ['ASC_WRITE_APPROVED', 'PLAY_WRITE_APPROVED'] as const;
+  const old = new Map(keys.map(key => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of keys) {
+      const value = old.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  delete process.env.ASC_WRITE_APPROVED;
+  delete process.env.PLAY_WRITE_APPROVED;
+  assert.equal(writeEnabled({ platform: 'ios' }), false);
+  assert.equal(writeEnabled({ platform: 'macos' }), false);
+  assert.equal(writeEnabled({ platform: 'android' }), false);
+  process.env.ASC_WRITE_APPROVED = '1';
+  assert.equal(writeEnabled({ platform: 'ios' }), true);
+  assert.equal(writeEnabled({ platform: 'macos' }), true);
+  assert.equal(writeEnabled({ platform: 'android' }), false);
+  process.env.PLAY_WRITE_APPROVED = '1';
+  assert.equal(writeEnabled({ platform: 'android' }), true);
+  process.env.PLAY_WRITE_APPROVED = 'true';
+  assert.equal(writeEnabled({ platform: 'android' }), false);
 });
 
 test('sync skips candidate selection, dry run previews only and live gates precede sync', async t => {

@@ -24,6 +24,7 @@ const staticAssets = {
   '/assets/timeline.js': ['timeline.js', 'text/javascript; charset=utf-8'],
   '/assets/ui.js': ['ui.js', 'text/javascript; charset=utf-8'],
   '/assets/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
+  '/assets/mcp-config.js': ['mcp-config.js', 'text/javascript; charset=utf-8'],
   '/assets/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/assets/brand-mark.svg': ['brand-mark.svg', 'image/svg+xml'],
 };
@@ -115,8 +116,10 @@ export function createReviewServer(repo: Repository, options: {
   onDesktopSettings?: (settings: DesktopSettings) => void | Promise<void>;
   testNotify?: (settings: NotificationSettings) => Promise<void>;
   readOnlyMonitor?: boolean;
-  /** Checkout that owns dist/mcp/index.js. The packaged app runs from app.asar, not the checkout. */
+  /** Checkout that owns dist/mcp/index.js when the server itself runs from a checkout. */
   projectRoot?: string;
+  /** Actual command contract for launching the MCP server in this runtime. */
+  mcp?: { command: string; args: string[]; env: Record<string, string>; built?: boolean };
   /** Electron은 app.getLocale(), CLI는 LC_ALL/LANG을 넘긴다 */
   systemLocale?: string;
 } = {}) {
@@ -181,6 +184,7 @@ export function createReviewServer(repo: Repository, options: {
         case '/assets/app.js':
         case '/assets/timeline.js':
         case '/assets/i18n.js':
+        case '/assets/mcp-config.js':
         case '/assets/ui.js':
         case '/assets/styles.css':
         case '/assets/brand-mark.svg': {
@@ -191,7 +195,7 @@ export function createReviewServer(repo: Repository, options: {
           return;
         }
         case '/api/lock': return json(response, 200, lockStatus(repo));
-        case '/api/setup': return json(response, 200, await inspectSetup(repo.apps(), { projectRoot: options.projectRoot }));
+        case '/api/setup': return json(response, 200, await inspectSetup(repo.apps(), { projectRoot: options.projectRoot, mcp: options.mcp }));
         case '/api/overview': return json(response, 200, repo.overview());
         case '/api/apps': return json(response, 200, repo.apps());
         case '/api/queue': return json(response, 200, repo.queue());

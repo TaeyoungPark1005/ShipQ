@@ -6,6 +6,7 @@ import test from 'node:test';
 import { desktopWorker, externalLink, listen, scheduleSync, summary, workerInterval } from '../electron/runtime.js';
 import { Hover } from '../electron/interaction.js';
 import { databasePath, Repository } from '../src/db/repository.js';
+import { standardDatabasePath } from '../src/db/location.js';
 import { createReviewServer } from '../src/server/index.js';
 
 test('occupied port falls back to a working loopback dashboard and rejects live API calls', async t => {
@@ -152,17 +153,10 @@ test('external navigation rejects local dashboard paths and dangerous protocols'
   }
 });
 
-test('desktop and CLI prefer SHIPQ_DB_PATH over SHIPQ_DB and checkout fallback', () => {
-  try {
-    assert.equal(databasePath('/checkout/db'), '/checkout/db');
-    process.env.SHIPQ_DB = '/legacy/db';
-    assert.equal(databasePath('/checkout/db'), '/legacy/db');
-    process.env.SHIPQ_DB_PATH = '/explicit/db';
-    assert.equal(databasePath(), '/explicit/db');
-  } finally {
-    delete process.env.SHIPQ_DB_PATH;
-    delete process.env.SHIPQ_DB;
-  }
+test('desktop and CLI prefer SHIPQ_DB_PATH over SHIPQ_DB before the standard location', () => {
+  assert.equal(databasePath({ env: { HOME: process.env.HOME }, checkoutRoot: null }), standardDatabasePath(process.env.HOME!));
+  assert.equal(databasePath({ env: { HOME: process.env.HOME, SHIPQ_DB: '/legacy/db' }, checkoutRoot: null }), '/legacy/db');
+  assert.equal(databasePath({ env: { HOME: process.env.HOME, SHIPQ_DB: '/legacy/db', SHIPQ_DB_PATH: '/explicit/db' }, checkoutRoot: null }), '/explicit/db');
 });
 
 test('desktop defers overdue, sleeping and offline polls until network recovery', t => {
@@ -271,5 +265,6 @@ test('desktop startup, notification selection and cursor display are connected t
   assert.match(main, /desktop\.openAtLogin !== login\.openAtLogin/);
   assert.match(main, /app\.setLoginItemSettings\(\{ openAtLogin: settings\.openAtLogin \}\)/);
   assert.match(main, /createReviewServer\(repo, \{ readOnlyMonitor: true, [^}]*onDesktopSettings/);
+  assert.ok(main.indexOf('configureLanguage(\'system\', app.getLocale())') < main.indexOf('new Repository(databasePath({ checkoutRoot }))'));
   assert.match(main, /if \(!login\.wasOpenedAtLogin\) openDashboard\(\)/);
 });
